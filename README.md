@@ -50,8 +50,31 @@ Supabase and Stripe integrations.
 ## Project structure
 
 ```
-app/          App Router routes, layout, and global styles
-components/    Reusable UI components (e.g. Nav)
-lib/           Shared config and helpers (site config, utils)
-public/        Static assets
+app/                App Router routes, layout, and global styles
+  auth/             Server actions + email-link callback handler
+  login/ signup/    Auth pages (password, magic link)
+  reset/            Password-reset request + update (callback) pages
+  dashboard/        Protected route (redirects to /login if signed out)
+components/         Reusable UI (Nav, auth forms)
+lib/
+  supabase/         client (browser), server, admin (service role),
+                    proxy session refresh, profile helpers
+  site.ts, utils.ts Shared config and helpers
+proxy.ts            Refreshes the auth session on navigation
+public/             Static assets
 ```
+
+## Authentication
+
+Auth is powered by Supabase via `@supabase/ssr` (proper App Router
+server/client session handling over cookies):
+
+- **Sign up** with email + password and a required, unique display name.
+- **Sign in** with password or a passwordless magic link.
+- **Password reset** via emailed link.
+- On first login/signup a `profiles` row is ensured (race-safe). The
+  `profiles` table is added in a later phase — until then the helper no-ops
+  gracefully so the app keeps working.
+
+The `SUPABASE_SERVICE_ROLE_KEY` is used only by `lib/supabase/admin.ts`, which
+imports `server-only` so it can never be bundled into client code.

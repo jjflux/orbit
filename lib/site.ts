@@ -13,8 +13,9 @@ export type NavLink = {
   label: string;
 };
 
+// Always-visible section links. Auth links (Login/Sign up vs. Logout) are
+// rendered separately by the nav based on session state.
 export const navLinks: NavLink[] = [
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/about", label: "About" },
-  { href: "/login", label: "Login" },
 ];
