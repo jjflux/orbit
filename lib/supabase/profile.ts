@@ -14,6 +14,11 @@ export type Profile = {
   created_at: string;
 };
 
+// Columns clients are allowed to read. `stripe_customer_id` is intentionally
+// excluded — it's granted to the service_role only (see the schema migration),
+// so selecting "*" with the anon/auth key would be denied.
+const PROFILE_COLUMNS = "id, username, is_pro, created_at";
+
 // Postgres error codes we care about.
 const UNDEFINED_TABLE = "42P01";
 const UNIQUE_VIOLATION = "23505";
@@ -46,7 +51,7 @@ export async function getOrCreateProfile(): Promise<ProfileResult> {
   // Already have one?
   const existing = await supabase
     .from("profiles")
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .eq("id", user.id)
     .maybeSingle();
 
@@ -59,15 +64,16 @@ export async function getOrCreateProfile(): Promise<ProfileResult> {
   const username =
     (user.user_metadata?.username as string | undefined)?.trim() || null;
 
+  // Insert only id + username; is_pro / stripe_customer_id / created_at use
+  // their column defaults. Clients are not granted write access to those
+  // columns (the is_pro lock), so naming them here would be denied.
   const inserted = await supabase
     .from("profiles")
     .insert({
       id: user.id,
       username,
-      is_pro: false,
-      created_at: new Date().toISOString(),
     })
-    .select()
+    .select(PROFILE_COLUMNS)
     .single();
 
   if (inserted.error) {
@@ -78,7 +84,7 @@ export async function getOrCreateProfile(): Promise<ProfileResult> {
       // collision on the username. Re-read by id to tell them apart.
       const raced = await supabase
         .from("profiles")
-        .select("*")
+        .select(PROFILE_COLUMNS)
         .eq("id", user.id)
         .maybeSingle();
       if (raced.data) return { profile: raced.data as Profile };
@@ -119,7 +125,7 @@ export async function getProfile(): Promise<Profile | null> {
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .eq("id", user.id)
     .maybeSingle();
 
