@@ -1,6 +1,6 @@
 /**
  * Shared types for the Orbit game. The render/skin config lives in one place
- * (see `skins.ts`) so a "Pro skin" can be passed in later without touching the
+ * (see `skins.ts`) so an alternate skin can be passed in without touching the
  * engine.
  */
 

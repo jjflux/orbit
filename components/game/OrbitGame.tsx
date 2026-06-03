@@ -17,7 +17,7 @@ type Submission =
   | { status: "error"; message: string };
 
 export interface OrbitGameProps {
-  /** Swap to reskin later (Pro skins). Defaults to the neon skin. */
+  /** Cosmetic skin to render the player dot + trail. Defaults to the neon skin. */
   skin?: Skin;
   /**
    * Whether the viewer is signed in. Passed from the server page. Playing never

@@ -9,7 +9,7 @@ import ScoreChart, {
 
 export const metadata = { title: "Stats · Orbit" };
 
-// Free for any logged-in user — no Pro gate.
+// Free for any logged-in user.
 export default async function StatsPage() {
   const supabase = await createClient();
   const {

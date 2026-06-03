@@ -45,3 +45,22 @@ body {
 .glow-magenta {
   text-shadow: 0 0 8px rgba(255, 43, 214, 0.6), 0 0 24px rgba(255, 43, 214, 0.35);
 }
+
+/* Accessible keyboard focus ring — neon, and only for keyboard users. */
+:focus-visible {
+  outline: 2px solid var(--neon-cyan);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Respect users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

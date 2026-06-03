@@ -10,14 +10,13 @@ import { createClient } from "./server";
 export type Profile = {
   id: string;
   username: string | null;
-  is_pro: boolean;
   created_at: string;
 };
 
-// Columns clients are allowed to read. `stripe_customer_id` is intentionally
-// excluded — it's granted to the service_role only (see the schema migration),
-// so selecting "*" with the anon/auth key would be denied.
-const PROFILE_COLUMNS = "id, username, is_pro, created_at";
+// Columns clients are allowed to read. Server-managed columns are excluded —
+// they're granted to the service_role only (see the schema migration), so
+// selecting "*" with the anon/auth key would be denied.
+const PROFILE_COLUMNS = "id, username, created_at";
 
 // Postgres error codes we care about.
 const UNDEFINED_TABLE = "42P01";
@@ -64,9 +63,9 @@ export async function getOrCreateProfile(): Promise<ProfileResult> {
   const username =
     (user.user_metadata?.username as string | undefined)?.trim() || null;
 
-  // Insert only id + username; is_pro / stripe_customer_id / created_at use
-  // their column defaults. Clients are not granted write access to those
-  // columns (the is_pro lock), so naming them here would be denied.
+  // Insert only id + username; the remaining columns use their defaults.
+  // Clients aren't granted write access to server-managed columns, so naming
+  // them here would be denied.
   const inserted = await supabase
     .from("profiles")
     .insert({
