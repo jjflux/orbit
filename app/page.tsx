@@ -2,8 +2,14 @@ import Link from "next/link";
 import Nav from "@/components/Nav";
 import OrbitGame from "@/components/game/OrbitGame";
 import { site } from "@/lib/site";
+import { createClient } from "@/lib/supabase/server";
 
-export default function Home() {
+export default async function Home() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   return (
     <>
       <Nav />
@@ -18,7 +24,10 @@ export default function Home() {
 
         <div className="mt-8">
           {/* Playable by everyone — no login required. */}
-          <OrbitGame className="h-[60vh] min-h-[440px] w-full" />
+          <OrbitGame
+            isAuthenticated={!!user}
+            className="h-[60vh] min-h-[440px] w-full"
+          />
         </div>
 
         <div className="mt-4 text-center text-sm">

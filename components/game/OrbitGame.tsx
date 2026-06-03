@@ -1,18 +1,32 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { GameEngine } from "@/lib/game/engine";
 import { AudioEngine } from "@/lib/game/audio";
 import type { GamePhase, Skin } from "@/lib/game/types";
 
 const MUTE_STORAGE_KEY = "orbit:muted";
 
+/** Score-submission UI state for the game-over overlay. */
+type Submission =
+  | { status: "idle" }
+  | { status: "saving" }
+  | { status: "saved"; best: number; isBest: boolean }
+  | { status: "login" }
+  | { status: "error"; message: string };
+
 export interface OrbitGameProps {
   /** Swap to reskin later (Pro skins). Defaults to the neon skin. */
   skin?: Skin;
   /**
-   * HOOK: fires once per run with the final score. This is where score
-   * submission will go later (POST to the server). Playing never requires auth.
+   * Whether the viewer is signed in. Passed from the server page. Playing never
+   * requires auth — this only decides whether the final score is submitted.
+   */
+  isAuthenticated?: boolean;
+  /**
+   * HOOK: fires once per run with the final score, in addition to the built-in
+   * submission. Optional external observer.
    */
   onGameOver?: (score: number) => void;
   className?: string;
@@ -20,6 +34,7 @@ export interface OrbitGameProps {
 
 export default function OrbitGame({
   skin,
+  isAuthenticated = false,
   onGameOver,
   className,
 }: OrbitGameProps) {
@@ -33,13 +48,67 @@ export default function OrbitGame({
     onGameOverRef.current = onGameOver;
   });
 
+  // Wall-clock start of the current run, for the duration plausibility hint.
+  const runStartRef = useRef<number>(0);
+
   const [phase, setPhase] = useState<GamePhase>("idle");
   const [score, setScore] = useState(0);
   const [finalScore, setFinalScore] = useState(0);
+  const [submission, setSubmission] = useState<Submission>({ status: "idle" });
   const [muted, setMuted] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem(MUTE_STORAGE_KEY) === "1";
   });
+
+  // Submit handler kept in a ref so the once-created engine always calls the
+  // latest version (which closes over the current isAuthenticated value).
+  const submitRef = useRef<(finalScore: number) => void>(() => {});
+  useEffect(() => {
+    submitRef.current = (s: number) => {
+      if (!isAuthenticated) {
+        setSubmission({ status: "login" });
+        return;
+      }
+      setSubmission({ status: "saving" });
+
+      const durationSeconds = runStartRef.current
+        ? (Date.now() - runStartRef.current) / 1000
+        : null;
+
+      fetch("/api/scores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ score: s, durationSeconds }),
+      })
+        .then(async (res) => {
+          if (res.status === 401) {
+            // Session expired since page load — invite re-login.
+            setSubmission({ status: "login" });
+            return;
+          }
+          if (!res.ok) {
+            const data = await res.json().catch(() => null);
+            setSubmission({
+              status: "error",
+              message: data?.error ?? "Could not save score.",
+            });
+            return;
+          }
+          const data = await res.json();
+          setSubmission({
+            status: "saved",
+            best: data.best ?? s,
+            isBest: Boolean(data.isBest),
+          });
+        })
+        .catch(() => {
+          setSubmission({
+            status: "error",
+            message: "Network error — score not saved.",
+          });
+        });
+    };
+  }, [isAuthenticated]);
 
   // Create the engine once on mount.
   useEffect(() => {
@@ -59,11 +128,10 @@ export default function OrbitGame({
         onPhaseChange: setPhase,
         onGameOver: (s) => {
           setFinalScore(s);
-          // === SCORE HOOK ===
-          // Later: POST `s` to the server (requires auth). For now, just log.
-          // Do NOT submit anything yet, and never gate playing behind login.
           console.log("[Orbit] game over, score =", s);
           onGameOverRef.current?.(s);
+          // Submit when signed in; otherwise prompt to log in (never gates play).
+          submitRef.current(s);
         },
       },
     });
@@ -86,6 +154,8 @@ export default function OrbitGame({
 
   const handleStart = useCallback(() => {
     setScore(0);
+    setSubmission({ status: "idle" });
+    runStartRef.current = Date.now();
     engineRef.current?.start();
   }, []);
 
@@ -153,11 +223,38 @@ export default function OrbitGame({
           <p className="mt-3 font-mono text-6xl font-extrabold text-foreground">
             {finalScore}
           </p>
+
+          {/* Submission status / login prompt */}
+          <div className="mt-4 flex min-h-[2.5rem] items-center justify-center px-6 text-sm">
+            {submission.status === "saving" && (
+              <span className="text-muted">Saving score…</span>
+            )}
+            {submission.status === "saved" && (
+              <span className="text-neon-cyan glow-cyan">
+                {submission.isBest
+                  ? "Score saved! New best! 🎉"
+                  : `Score saved! Your best: ${submission.best}`}
+              </span>
+            )}
+            {submission.status === "login" && (
+              <Link
+                href="/login"
+                onPointerDown={(e) => e.stopPropagation()}
+                className="text-neon-magenta underline-offset-4 hover:underline glow-magenta"
+              >
+                Log in to save your score &amp; hit the leaderboard →
+              </Link>
+            )}
+            {submission.status === "error" && (
+              <span className="text-neon-magenta">{submission.message}</span>
+            )}
+          </div>
+
           <button
             type="button"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={handleStart}
-            className="mt-8 rounded-full border border-neon-cyan/60 px-8 py-3 text-sm font-semibold text-neon-cyan transition-all hover:bg-neon-cyan/10 hover:shadow-[0_0_24px_rgba(0,240,255,0.4)]"
+            className="mt-6 rounded-full border border-neon-cyan/60 px-8 py-3 text-sm font-semibold text-neon-cyan transition-all hover:bg-neon-cyan/10 hover:shadow-[0_0_24px_rgba(0,240,255,0.4)]"
           >
             Play again
           </button>
