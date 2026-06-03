@@ -11,6 +11,8 @@ export type Vec2 = { x: number; y: number };
  * the engine reads colors/sizes exclusively from here.
  */
 export interface Skin {
+  /** Stable id persisted in profiles.selected_skin. */
+  id: string;
   name: string;
   background: string;
   gridColor: string;
@@ -21,7 +23,13 @@ export interface Skin {
     glow: string;
   };
   trail: {
+    /** Solid trail color (used when `colors` is absent). */
     color: string;
+    /**
+     * Optional gradient stops sampled head -> tail. When present the trail
+     * blends between these colors instead of using the solid `color`.
+     */
+    colors?: string[];
     /** Max number of trail samples retained. */
     maxPoints: number;
     width: number;

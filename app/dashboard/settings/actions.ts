@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { isValidSkinId } from "@/lib/game/skins";
 
 export type SettingsState = { error?: string; message?: string } | undefined;
 
@@ -54,4 +55,41 @@ export async function updateUsername(
   revalidatePath("/", "layout");
 
   return { message: "Display name updated." };
+}
+
+/**
+ * Save the signed-in user's cosmetic skin choice. Validated against the app's
+ * skin registry (the source of truth) and written to the user's own row via the
+ * self-update RLS policy + the selected_skin column grant.
+ */
+export async function updateSkin(
+  _prev: SettingsState,
+  formData: FormData
+): Promise<SettingsState> {
+  const skin = String(formData.get("skin") ?? "");
+  if (!isValidSkinId(skin)) return { error: "Unknown skin." };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "You must be signed in." };
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ selected_skin: skin })
+    .eq("id", user.id);
+
+  if (error) {
+    // 42703 = undefined_column (migration not run yet).
+    if (error.code === "42703") {
+      return { error: "Skins aren’t enabled yet — run the latest migration." };
+    }
+    return { error: "Could not save skin." };
+  }
+
+  // Apply the new skin wherever the user plays.
+  revalidatePath("/", "layout");
+
+  return { message: "Skin saved." };
 }

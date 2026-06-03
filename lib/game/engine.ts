@@ -449,10 +449,13 @@ export class GameEngine {
     if (this.trail.length < 2) return;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = this.skin.trail.color;
+    const { color, colors } = this.skin.trail;
     const n = this.trail.length;
+    if (!colors) ctx.fillStyle = color;
     for (let i = 0; i < n; i++) {
       const t = 1 - i / n;
+      // Gradient trails blend their stops from head (i=0) to tail.
+      if (colors) ctx.fillStyle = sampleGradient(colors, i / (n - 1));
       ctx.globalAlpha = t * 0.5;
       const r = this.skin.trail.width * t * 0.5;
       ctx.beginPath();
@@ -497,4 +500,29 @@ function dist2(a: Vec2, b: Vec2) {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
   return dx * dx + dy * dy;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const h = hex.replace("#", "");
+  return [
+    parseInt(h.slice(0, 2), 16),
+    parseInt(h.slice(2, 4), 16),
+    parseInt(h.slice(4, 6), 16),
+  ];
+}
+
+/** Sample a multi-stop gradient at fraction f in [0,1], returning an rgb() string. */
+function sampleGradient(colors: string[], f: number): string {
+  if (colors.length === 1) return colors[0];
+  const clamped = f < 0 ? 0 : f > 1 ? 1 : f;
+  const x = clamped * (colors.length - 1);
+  const i = Math.floor(x);
+  if (i >= colors.length - 1) return colors[colors.length - 1];
+  const frac = x - i;
+  const a = hexToRgb(colors[i]);
+  const b = hexToRgb(colors[i + 1]);
+  const r = Math.round(a[0] + (b[0] - a[0]) * frac);
+  const g = Math.round(a[1] + (b[1] - a[1]) * frac);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * frac);
+  return `rgb(${r}, ${g}, ${bl})`;
 }

@@ -3,12 +3,17 @@ import Nav from "@/components/Nav";
 import OrbitGame from "@/components/game/OrbitGame";
 import { site } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
+import { getSelectedSkinId } from "@/lib/supabase/profile";
+import { getSkin } from "@/lib/game/skins";
 
 export default async function Home() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // Logged-in players get their saved skin; logged-out players get Default.
+  const skin = getSkin(user ? await getSelectedSkinId() : null);
 
   return (
     <>
@@ -25,6 +30,7 @@ export default async function Home() {
         <div className="mt-8">
           {/* Playable by everyone — no login required. */}
           <OrbitGame
+            skin={skin}
             isAuthenticated={!!user}
             className="h-[60vh] min-h-[440px] w-full"
           />

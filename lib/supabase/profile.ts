@@ -132,3 +132,26 @@ export async function getProfile(): Promise<Profile | null> {
   if (error) return null;
   return (data as Profile) ?? null;
 }
+
+/**
+ * Read the current user's selected skin id, or null if not signed in / not set.
+ * Deliberately isolated from PROFILE_COLUMNS so a missing selected_skin column
+ * (migration not yet run) degrades to null (-> Default skin) instead of
+ * breaking profile creation.
+ */
+export async function getSelectedSkinId(): Promise<string | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("selected_skin")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (error) return null;
+  return (data?.selected_skin as string | undefined) ?? null;
+}
