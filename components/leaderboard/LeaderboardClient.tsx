@@ -13,7 +13,6 @@ import {
   type LeaderboardTab,
   type UserEntry,
 } from "@/lib/leaderboard";
-import ProBadge from "./ProBadge";
 
 interface TabState {
   rows: LeaderboardRow[];
@@ -272,7 +271,6 @@ function Row({
           {row.username ?? "anonymous"}
         </span>
         {isCurrent && <span className="ml-2 text-xs text-neon-cyan">(you)</span>}
-        {row.is_pro && <ProBadge />}
       </td>
       <td className="py-2.5 pr-3 text-right font-mono font-semibold">
         {formatScore(row.score)}

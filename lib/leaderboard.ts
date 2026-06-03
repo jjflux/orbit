@@ -25,7 +25,6 @@ export interface LeaderboardRow {
   rank: number;
   user_id: string;
   username: string | null;
-  is_pro: boolean;
   score: number;
 }
 
@@ -45,7 +44,7 @@ export async function fetchLeaderboardPage(
 ): Promise<LeaderboardRow[]> {
   const { data, error } = await supabase
     .from(VIEW_BY_TAB[tab])
-    .select("rank, user_id, username, is_pro, score")
+    .select("rank, user_id, username, score")
     .order("rank", { ascending: true })
     .range(from, to);
 
